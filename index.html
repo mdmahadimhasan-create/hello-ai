@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HELLO AI – Marketing Platform</title>
+<!--
+  HELLO AI frontend (single file). Works standalone in DEMO mode (no backend needed).
+
+  CONNECT TO YOUR PYTHON BACKEND
+  1. Set CONFIG.API_BASE (e.g. "http://localhost:8000") and CONFIG.GOOGLE_CLIENT_ID in the script below.
+  2. Serve this file over http(s), ideally from the backend itself, or enable CORS on the API.
+  3. Every backend call goes through api(); the endpoints it uses:
+       POST /auth/google {id_token, device_fingerprint}      -> {access_token, password_required}
+       POST /auth/password/verify {password}                  -> {access_token}
+       POST /auth/password/set {password, current_password?}  -> {ok}
+       GET  /me                 GET /plans          GET /bank-accounts
+       POST /subscriptions {plan_code}     GET /subscriptions/me     GET /receipts/me
+       POST /subscriptions/{id}/receipt (multipart: file, amount, reference, transfer_date)
+-->
+<style>
+:root{--bg:#F7F8FA;--card:#fff;--ink:#0F172A;--mut:#475569;--line:#E2E8F0;--acc:#4F46E5;--accink:#fff;--nav:#0F172A;--ok:#DCFCE7;--okt:#166534;--wait:#FEF3C7;--waitt:#92400E;--bad:#FEE2E2;--badt:#991B1B}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1120;--card:#111827;--ink:#F1F5F9;--mut:#94A3B8;--line:#1F2937;--acc:#818CF8;--accink:#0B1120;--ok:#052E16;--okt:#86EFAC;--wait:#422006;--waitt:#FCD34D;--bad:#450A0A;--badt:#FCA5A5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5}
+h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:20px}h3{font-size:17px}
+[hidden]{display:none!important}
+.mut{color:var(--mut);font-size:14px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.btn,.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn{background:var(--acc);color:var(--accink);border:0}.btn2{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.6;cursor:wait}
+.in{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:15px;font-family:inherit;background:var(--card);color:var(--ink)}
+label{font-size:14px;font-weight:600}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#E0E7FF;color:#3730A3}
+.ok{background:var(--ok);color:var(--okt)}.wait{background:var(--wait);color:var(--waitt)}.bad{background:var(--bad);color:var(--badt)}
+.lock{display:flex;align-items:center;gap:12px}.lock i{font-style:normal;width:44px;height:44px;border-radius:11px;background:#4F46E5;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px}
+.lock b{display:block;font-size:26px;font-weight:800;letter-spacing:.04em;line-height:1.1}.lock small{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+.lock.sm i{width:34px;height:34px;font-size:17px}.lock.sm b{font-size:18px}.lock.sm small{font-size:9px}
+.center{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px}
+.narrow{width:100%;max-width:440px}
+.top{background:var(--nav);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 16px;flex-wrap:wrap}.top .lock b{color:#fff}.top .lock small{color:#A5B4FC}
+nav{display:flex;gap:4px;flex:1;overflow-x:auto}nav a{color:#CBD5E1;text-decoration:none;padding:0 14px;min-height:44px;display:flex;align-items:center;border-radius:8px;white-space:nowrap;font-size:15px}
+nav a.on{background:#4F46E5;color:#fff;font-weight:600}
+main{max-width:1100px;margin:auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:24px}
+.grid2,.grid3{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:720px){.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:repeat(3,1fr)}}
+.big{font-size:36px;font-weight:800}.plan ul{margin:0;padding-left:20px;line-height:1.9;font-size:15px}.plan .btn,.plan .btn2{margin-top:auto}
+.plan.hl{border:2px solid var(--acc)}.tr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:20;max-width:90vw;font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(15,23,42,.94);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow:hidden;text-align:center;padding:24px}
+.ov h2{font-size:clamp(28px,6vw,56px);color:#fff;font-weight:800;position:relative}.ov p{color:#CBD5E1;font-size:clamp(15px,2.4vw,20px);position:relative}.ov .btn{position:relative}
+.m{position:absolute;top:-60px;animation:fall linear infinite}@keyframes fall{to{transform:translateY(115vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.m{animation:none;top:15%}}
+:root[data-theme=dark]{--bg:#0B1120;--card:#111827;--ink:#F1F5F9;--mut:#94A3B8;--line:#1F2937;--acc:#818CF8;--accink:#0B1120}
+:root[data-theme=light]{--bg:#F7F8FA;--card:#fff;--ink:#0F172A;--mut:#475569;--line:#E2E8F0;--acc:#4F46E5;--accink:#fff}
+#splash{position:fixed;inset:0;z-index:50;background:#14123A;display:flex;align-items:center;justify-content:center;animation:out .4s 1.6s forwards}
+#splash svg{width:min(70vw,320px)}#splash path{stroke-dasharray:300;stroke-dashoffset:300;animation:draw 1s forwards}
+#splash circle{opacity:0;animation:pop .3s forwards}#splash circle:nth-of-type(2){animation-delay:.45s}#splash circle:nth-of-type(3){animation-delay:.9s}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes pop{to{opacity:1}}@keyframes out{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#splash{display:none}}
+textarea.in{min-height:90px}progress{width:100%;accent-color:var(--acc)}pre{overflow:auto;font-size:12px}
+.btn,.btn2,nav a{touch-action:manipulation}
+.btn:active,.btn2:active{transform:scale(.98)}
+.btn:focus-visible,.btn2:focus-visible,nav a:focus-visible{outline:3px solid #818CF8;outline-offset:2px}
+@media(max-width:600px){
+  main{padding:16px 12px calc(40px + env(safe-area-inset-bottom));gap:16px}
+  .card{padding:16px}
+  .btn,.btn2{min-height:48px;padding:10px 16px;font-size:16px;border-radius:10px;line-height:1.3;text-align:center}
+  .row{gap:12px}
+  .row>.btn,.row>.btn2{flex:1 1 140px}
+  .col>.btn,.col>.btn2{width:100%;align-self:stretch!important}
+  .in{min-height:48px;font-size:16px}
+  .top{gap:8px}
+  .top>.btn2{flex:1}
+  nav{order:3;flex:0 0 100%;gap:8px;padding-bottom:4px}
+  nav a{min-height:48px;padding:0 14px}
+  label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:48px}
+  input[type=checkbox]{width:22px;height:22px;flex:none}
+}
+</style>
+</head>
+<body>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 240 120"><path d="M30 90 C70 90 80 30 120 30 S170 90 210 90" fill="none" stroke="#818CF8" stroke-width="4"/><circle cx="30" cy="90" r="11" fill="#fff"/><circle cx="120" cy="30" r="11" fill="#F5B942"/><circle cx="210" cy="90" r="11" fill="#4ADE80"/><text x="120" y="112" text-anchor="middle" fill="#fff" font-size="18" font-weight="800">HELLO AI</text></svg></div>
+<div id="toast" role="status" hidden></div>
+
+<!-- ============ VIEW: LOGIN ============ -->
+<section data-view="login" class="center" hidden>
+  <div class="lock"><i>H</i><div><b>HELLO AI</b><small>Marketing Platform</small></div></div>
+  <div class="card narrow col">
+    <h2>Sign in</h2>
+    <p class="mut">Use Google or email. Free trial: 2-3 hours, one time.</p>
+    <div id="gbtn"></div>
+    <button class="btn2" id="demoBtn" hidden>Continue with Google (demo)</button>
+    <form class="col" id="emailForm"><label>Email<input class="in" name="email" type="email" required></label><label>Password (12+ characters)<input class="in" name="pw" type="password" minlength="12" required></label><div class="row"><button class="btn" value="login">Sign in</button><button class="btn2" value="register">Create account</button></div></form><p class="mut" id="loginNote"></p>
+  </div>
+</section>
+
+<!-- ============ VIEW: PASSWORD STEP ============ -->
+<section data-view="password" class="center" hidden>
+  <div class="lock"><i>H</i><div><b>HELLO AI</b><small>Marketing Platform</small></div></div>
+  <form class="card narrow col" id="pwStepForm">
+    <span class="chip" id="pwChip" style="align-self:flex-start"></span>
+    <h2 id="pwTitle"></h2><p class="mut" id="pwText"></p>
+    <label for="pwStep">Password</label><input class="in" id="pwStep" type="password" autocomplete="current-password" minlength="12" required>
+    <div class="row"><button class="btn" style="flex:1" type="submit" id="pwGo"></button><button class="btn2" type="button" id="pwSkip">Skip for now</button></div>
+  </form>
+</section>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="lock sm"><i>H</i><div><b>HELLO AI</b><small>Marketing Platform</small></div></div>
+    <nav id="nav"><a href="#/dashboard" data-nav="dashboard">Dashboard</a><a href="#/intake" data-nav="intake">Intake</a><a href="#/workspace" data-nav="workspace">Workspace</a><a href="#/integrations" data-nav="integrations">Integrations</a><a href="#/plans" data-nav="plans">Plans</a><a href="#/orders" data-nav="orders">Orders and payments</a><a href="#/settings" data-nav="settings">Settings</a></nav>
+    <button class="btn2" id="theme">Light/Dark</button><button class="btn2" id="logout">Sign out</button>
+  </header>
+  <main>
+    <section data-view="dashboard" hidden></section>
+    <section data-view="plans" hidden></section><section data-view="intake" hidden></section><section data-view="workspace" hidden></section><section data-view="integrations" hidden></section>
+    <section data-view="orders" hidden></section>
+    <section data-view="settings" hidden></section>
+  </main>
+</div>
+
+<!-- ============ PAY-YEARLY CELEBRATION ============ -->
+<div class="ov" id="rain" role="dialog" aria-label="Order created" hidden>
+  <h2>You got 2 months free</h2><p>Yearly plan order created. Pay by bank transfer to activate it.</p>
+  <button class="btn" id="rainGo">Continue to bank transfer</button>
+</div>
+
+<script>
+/* ================= 1. CONFIG ================= */
+const CONFIG = {
+  API_BASE: "",          // e.g. "http://localhost:8000". Empty = DEMO mode (fake in-browser API).
+  GOOGLE_CLIENT_ID: "",
+  WEBHOOK_URL: ""  // Google OAuth client ID, needed for real Google sign-in.
+};
+const DEMO = !CONFIG.API_BASE;
+const FEATURES={pro:["Website chatbot","Standard workflow automation","2,000 credits per month"],max:["Everything in Pro","WhatsApp chatbot and advanced CRM","Document chat (RAG)","5,000 credits per month"]};
+/* ================= 2. HELPERS ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = c => "$" + (c / 100).toLocaleString("en-US", {minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2});
+const chip = s => `<span class="chip ${{active:"ok",approved:"ok",pending:"wait",awaiting_review:"wait",rejected:"bad"}[s] || ""}">${esc(String(s).replace("_"," "))}</span>`;
+let toastTimer;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3500); }
+function deviceId(){
+  let d = localStorage.getItem("hai_device");
+  if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : "d" + Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem("hai_device", d); }
+  return d; // replace with a stronger fingerprint library later if needed
+}
+
+/* ================= 3. API LAYER (the only place that talks to the backend) ================= */
+let token = sessionStorage.getItem("hai_token") || "";
+function setToken(t){ token = t || ""; t ? sessionStorage.setItem("hai_token", t) : sessionStorage.removeItem("hai_token"); }
+async function api(method, path, body, isForm, retried){
+  if (DEMO) return mock(method, path, body);
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body && !isForm) headers["Content-Type"] = "application/json";
+  const res = await fetch(CONFIG.API_BASE + path, {method, headers, body: body ? (isForm ? body : JSON.stringify(body)) : undefined});
+  let data = null; try { data = await res.json(); } catch (e) {}
+  const rt = sessionStorage.getItem("hai_refresh");
+  if (res.status === 401 && token && rt && !retried && !path.startsWith("/auth/")) {
+    const n = await fetch(CONFIG.API_BASE + "/auth/refresh", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:rt})});
+    if (n.ok) { const t = await n.json(); setToken(t.access_token); sessionStorage.setItem("hai_refresh", t.refresh_token); return api(method, path, body, isForm, true); }
+  }
+  if (!res.ok) throw Object.assign(new Error(typeof (data && data.detail) === "string" ? data.detail : "Request failed"), {status: res.status});
+  return data;
+}
+
+/* ---- DEMO backend: mirrors the real endpoints so the UI can be tried offline ---- */
+const PLANS=[["pro_monthly","Pro","plan",5000,30],["pro_yearly","Pro yearly","plan",50000,365],["max_monthly","Max","plan",10000,30],["max_yearly","Max yearly","plan",100000,365],["topup_500","500 credits","topup",1000,0],["topup_2000","2,000 credits","topup",3500,0]].map(([code,name,kind,price_cents,period_days])=>({code,name,kind,price_cents,period_days}));
+const MOCK = {pw:null, subs:[], receipts:[], id:1, user:{id:1,email:"demo@example.com",name:"Demo User",role:"user",has_password:false}};
+const mockErr = (status, msg) => Object.assign(new Error(msg), {status});
+async function mock(m, p, b){
+  await new Promise(r => setTimeout(r, 120));
+  const U = MOCK, route = m + " " + p.replace(/\/\d+\//, "/:id/");
+  if (!/auth\/(google|login|register)/.test(route) && !token) throw mockErr(401, "Not authenticated");
+  if(p.startsWith("/integrations")){
+    if(m==="GET")return {providers:MOCK.int||{},inbound_url:"(connect the backend)",inbound_token:"",events:[]};
+    if(p.endsWith("/test"))throw mockErr(400,"Demo mode: nothing was sent");
+    (MOCK.int=MOCK.int||{})[p.split("/")[2]]={has_url:!!b.webhook_url,has_key:!!b.api_key,channels:b.channels};return {ok:true};}
+  switch (route){
+    case "POST /auth/login": case "POST /auth/register": return {access_token:"demo-token"};
+    case "POST /auth/google": return {access_token:"demo-token", password_required:!!U.pw};
+    case "POST /auth/password/verify": if (b.password !== U.pw) throw mockErr(401, "Incorrect password"); return {access_token:"demo-token"};
+    case "POST /auth/password/set":
+      if (b.password.length < 12) throw mockErr(422, "Password must be at least 12 characters");
+      if (U.pw && b.current_password !== U.pw) throw mockErr(401, "Current password is incorrect");
+      U.pw = b.password; U.user.has_password = true; return {ok:true};
+    case "GET /me": return {user:U.user, trial:{active:true, seconds_left:6300}, active_subscriptions:U.subs.filter(s => s.status === "active")};
+    case "GET /plans": return {plans:PLANS};
+    case "POST /subscriptions": {
+      const pl = PLANS.find(x => x.code === b.plan_code); if (!pl) throw mockErr(404, "Unknown plan");
+      if (U.subs.some(s => s.plan_code === pl.code && ["pending","awaiting_review"].includes(s.status))) throw mockErr(409, "You already have an open order for this plan");
+      const s = {id:U.id++, plan_code:pl.code, amount_cents:pl.price_cents, reference:`HAI-1-${pl.code.toUpperCase()}-${Math.random().toString(16).slice(2,6).toUpperCase()}`, status:"pending", ends_at:null};
+      U.subs.push(s); return s; }
+    case "GET /subscriptions/me": return {subscriptions:[...U.subs].reverse()};
+    case "GET /bank-accounts": return {bank_accounts:[{id:1, bank_name:"[Bank name]", account_name:"[Account holder]", account_number:"[Account number]", branch_swift:"[Branch / SWIFT]"}]};
+    case "POST /subscriptions/:id/receipt": {
+      const s = U.subs.find(x => x.id === +p.split("/")[2]); if (!s) throw mockErr(404, "Subscription not found");
+      U.receipts.push({id:U.receipts.length + 1, subscription_id:s.id, status:"pending", submitted_amount_cents:Math.round(b.get("amount") * 100), created_at:new Date().toISOString()});
+      s.status = "awaiting_review"; return {ok:true}; }
+    case "GET /receipts/me": return {receipts:[...U.receipts].reverse()};
+  }
+  throw mockErr(404, "Not found (demo)");
+}
+
+/* ================= 4. AUTH FLOW ================= */
+let me = null, pwMode = "verify";
+async function googleLogin(idToken){
+  try { await afterLogin(await api("POST", "/auth/google", {id_token: idToken, device_fingerprint: deviceId()})); }
+  catch (e) { fail(e); }
+}
+async function afterLogin(r){
+  setToken(r.access_token);
+  if (r.refresh_token) sessionStorage.setItem("hai_refresh", r.refresh_token);
+  if (r.password_required) { pwMode = "verify"; return go("password"); }
+  await enter();
+}
+async function enter(){
+  me = await api("GET", "/me");
+  if (!me.user.has_password && !sessionStorage.getItem("hai_skip_pw")) { pwMode = "set"; return go("password"); }
+  go("dashboard");
+}
+function logout(msg){ sessionStorage.removeItem("hai_refresh"); setToken(""); me = null; sessionStorage.removeItem("hai_skip_pw"); if (msg) toast(msg); go("login"); }
+function fail(e){ if (e.status === 401 && token) return logout("Session expired. Please sign in again."); toast(e.message || "Something went wrong"); }
+function initLogin(){
+  if (DEMO) { $("#demoBtn").hidden = false; $("#loginNote").textContent = "Demo mode: no backend connected. Set CONFIG.API_BASE to go live."; return; }
+  if (!CONFIG.GOOGLE_CLIENT_ID) { $("#loginNote").textContent = "Set CONFIG.GOOGLE_CLIENT_ID to enable Google sign-in."; return; }
+  const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client";
+  s.onload = () => { google.accounts.id.initialize({client_id: CONFIG.GOOGLE_CLIENT_ID, callback: r => googleLogin(r.credential)}); google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", width:300}); };
+  document.head.appendChild(s);
+}
+
+/* ================= 5. ROUTER (hash based, no page reloads) ================= */
+const PROTECTED = ["dashboard","intake","workspace","integrations","plans","orders","settings"];
+const RENDER = {dashboard:renderDashboard, intake:renderIntake, workspace:renderWorkspace, integrations:renderIntegrations, plans:renderPlans, orders:renderOrders, settings:renderSettings, password:renderPassword};
+function go(view){ if (location.hash === "#/" + view) route(); else location.hash = "#/" + view; }
+async function route(){
+  let view = location.hash.replace("#/", "") || "login";
+  if (PROTECTED.includes(view) && !token) view = "login";
+  if (view === "login" && token) view = "dashboard";
+  if (!["login","password",...PROTECTED].includes(view)) view = "login";
+  const inApp = PROTECTED.includes(view);
+  $("#app").hidden = !inApp;
+  $$("[data-view]").forEach(s => s.hidden = s.dataset.view !== view);
+  $$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === view));
+  if (RENDER[view]) { try { await RENDER[view](); } catch (e) { fail(e); } }
+}
+window.addEventListener("hashchange", route);
+
+/* ================= 6. VIEWS ================= */
+const view = n => $(`[data-view="${n}"]`);
+function renderPassword(){
+  const set = pwMode === "set";
+  $("#pwChip").textContent = set ? "Optional" : "Required";
+  $("#pwTitle").textContent = set ? "Add an extra layer of security" : "Enter your password";
+  $("#pwText").textContent = set ? "You can skip this and the app works normally. Minimum 12 characters." : "This account is protected by a password.";
+  $("#pwGo").textContent = set ? "Set password" : "Continue";
+  $("#pwSkip").hidden = !set; $("#pwStep").value = "";
+}
+async function renderDashboard(){
+  me = await api("GET", "/me");
+  const t = me.trial, left = `${Math.floor(t.seconds_left / 3600)}h ${Math.floor(t.seconds_left % 3600 / 60)}m`;
+  const subs = me.active_subscriptions, plans = (await api("GET", "/plans")).plans;
+  const name = c => (plans.find(p => p.code === c) || {name:c}).name;
+  view("dashboard").innerHTML = `<div><h1>Welcome${me.user.name ? ", " + esc(me.user.name) : ""}</h1><p class="mut">${esc(me.user.email)}</p></div>
+  <div class="grid2"><div class="card"><p class="mut">Free trial</p><div class="big">${t.active ? left : "Ended"}</div><p class="mut">${t.active ? "left in your one-time trial" : "Choose a plan to continue"}</p></div>
+  <div class="card"><p class="mut">Credits</p><div class="big">${me.credits ?? 0}</div><button class="btn" data-go="plans">Buy add-on credits</button></div><div class="card"><p class="mut">Active plans</p><div class="big">${subs.length}</div></div>
+  <div class="card"><p class="mut">Role</p><div class="big" style="font-size:24px">${esc(me.user.role)}</div></div></div>
+  <div class="card col"><h3>Your subscriptions</h3>${subs.length ? subs.map(s => `<div class="tr"><b>${esc(name(s.plan_code))}</b><span class="mut">until ${esc(String(s.ends_at).slice(0,10))}</span></div>`).join("") : '<p class="mut">No active plan yet.</p>'}
+  <div class="row"><button class="btn" data-go="plans">Choose a plan</button><button class="btn2" data-go="orders">Orders and payments</button></div></div>`;
+}
+let cycle="monthly";
+function planCard(p){const k=p.code.split("_")[0];return `<div class="card col plan${k==="max"?" hl":""}"><h3>${esc(p.name)}</h3><div><span class="big">${money(p.price_cents)}</span> / ${cycle==="yearly"?"year":"month"}</div><ul>${FEATURES[k].map(f=>`<li>${f}</li>`).join("")}</ul><button class="btn" data-plan="${p.code}">Choose ${k==="max"?"Max":"Pro"}</button></div>`;}
+async function renderPlans(){const d=await api("GET","/plans");
+view("plans").innerHTML=`<h1>Plans</h1><div class="row">${["monthly","yearly"].map(c=>`<button class="${c===cycle?"btn":"btn2"}" data-cycle="${c}">${c==="monthly"?"Monthly":"Yearly, 2 months free"}</button>`).join("")}</div>
+<div class="grid3">${d.plans.filter(p=>p.kind==="plan"&&p.code.endsWith(cycle)).map(planCard).join("")}<div class="card col"><h3>Enterprise</h3><p>Custom workflows, dedicated support, custom credits.</p><button class="btn2" data-go="intake">Request a quote</button></div></div>
+<h2>Buy add-on credits</h2><div class="row">${d.plans.filter(p=>p.kind==="topup").map(p=>`<button class="btn2" data-plan="${p.code}">${esc(p.name)} for ${money(p.price_cents)}</button>`).join("")}</div><p class="mut">Plans and credits activate after your bank transfer is approved.</p>`;}
+
+/* ---- intake ---- */
+let step=0,draft={};try{draft=JSON.parse(localStorage.getItem("hai_draft"))||{}}catch(e){}
+const F=(n,l,t="text",req=1)=>`<label>${l}${t==="area"?`<textarea class="in" name="${n}" ${req?"required":""}>${esc(draft[n])}</textarea>`:t[0]==="["?`<select class="in" name="${n}">${JSON.parse(t).map(o=>`<option ${draft[n]===o?"selected":""}>${o}</option>`).join("")}</select>`:`<input class="in" name="${n}" type="${t}" value="${esc(draft[n])}" ${req?"required":""}>`}</label>`;
+const S=(n,l,a)=>F(n,l,JSON.stringify(a));
+const C=(n,l)=>`<label><input type="checkbox" name="${n}" ${draft[n]?"checked":""}> ${l}</label>`;
+const STEPS=[
+["Your business",()=>F("name","Full name")+F("email","Email","email")+F("phone","Phone or WhatsApp","tel")+F("company","Company")+F("website","Website","url",0)+F("industry","Industry")+S("team","Team size",["1","2-10","11-50","51+"])+F("crm","Current software or CRM","text",0)],
+["Services",()=>C("automation","Workflow automation")+C("chatbot","AI chatbot and agent")+C("rag","Document chat (RAG)")],
+["Automation",()=>S("tool","Tool",["Recommend for me","n8n","Make","Zapier"])+S("task","Task",["Leads to CRM and email","Orders and invoices","Weekly reports"])+F("trigger","What starts it?")+F("manual","How is it done today?","area"),"automation"],
+["Chatbot",()=>C("website_chat","Website")+C("whatsapp","WhatsApp")+C("messenger","Messenger")+S("job","Main job",["Answer questions","Book appointments","Qualify leads","Update data"])+F("tone","Brand tone")+F("handoff","When should a human take over?","area"),"chatbot"],
+["Documents",()=>F("source","Sources (PDF, Docs, website, Notion, Drive)")+F("volume","Number and size of documents")+S("access","Who can use it",["Customers","Internal team"])+C("citations","Show source citations"),"rag"],
+["Plan and timeline",()=>S("plan","Plan",["Pro","Max","Enterprise"])+S("billing","Billing",["Monthly","Yearly"])+S("api","API or webhook access",["Not sure","Yes","No"])+C("nda","We need an NDA")+F("start","Preferred start date","date")]];
+const flow=()=>STEPS.filter(s=>!s[2]||draft[s[2]]);
+function renderIntake(){const f=flow();step=Math.min(step,f.length-1);
+view("intake").innerHTML=`<form class="card col" id="intake"><progress max="${f.length}" value="${step+1}"></progress><h2>${f[step][0]}</h2>${f[step][1]()}<div class="row">${step?'<button type="button" class="btn2" id="back">Back</button>':""}<button class="btn">${step===f.length-1?"Send request":"Continue"}</button></div><p class="mut">Draft saves on this device.</p></form>`;
+const el=$("#intake");
+el.oninput=e=>{const t=e.target;draft[t.name]=t.type==="checkbox"?t.checked:t.value;localStorage.setItem("hai_draft",JSON.stringify(draft));t.style.borderColor=t.checkValidity()?"":"#DC2626";};
+if($("#back"))$("#back").onclick=()=>{step--;renderIntake()};
+el.onsubmit=async e=>{e.preventDefault();$$("select",el).forEach(s=>draft[s.name]=s.value);
+if(f[step][0]==="Services"&&!(draft.automation||draft.chatbot||draft.rag))return toast("Choose at least one service.");
+if(f[step][0]==="Chatbot"&&!(draft.website_chat||draft.whatsapp||draft.messenger))return toast("Choose at least one channel.");
+if(step<flow().length-1){step++;return renderIntake()}
+const data={...draft,credit_status:me?.credits??"none",submitted_at:new Date().toISOString()};
+try{if(!DEMO)await api("POST","/intake",data);else if(CONFIG.WEBHOOK_URL){const r=await fetch(CONFIG.WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(!r.ok)throw 0;}
+view("intake").innerHTML=`<div class="card col"><h2>${!DEMO||CONFIG.WEBHOOK_URL?"Request sent":"Demo: nothing was sent"}</h2><pre>${esc(JSON.stringify(data,null,2))}</pre></div>`;localStorage.removeItem("hai_draft");draft={};step=0;}
+catch(x){toast("Could not send. Your draft is saved. Try again.")}};}
+
+/* ---- workspace (sample data; document search runs in the browser) ---- */
+let docs=[];
+function renderWorkspace(){view("workspace").innerHTML=`<h1>Workspace</h1><p class="mut">Sample data until your services are connected.</p>
+<div class="card"><h3>Workflow logs</h3>${[["n8n: lead to CRM","approved"],["Make: invoice","approved"],["Zapier: weekly report","rejected"]].map(([n,s])=>`<div class="tr">${n}<span>${s==="approved"?"Succeeded":"Failed"}</span></div>`).join("")}</div>
+<div class="card col"><h3>Chatbots</h3>${C("web","Website bot")}${C("wa","WhatsApp bot")}</div>
+<div class="card col"><h3>Document chat</h3><label>Add .txt or .md files<input class="in" type="file" id="up" accept=".txt,.md" multiple></label><p class="mut" id="list">${docs.length} passages loaded</p><form class="row" id="ask"><input class="in" name="q" placeholder="Ask about your documents" required><button class="btn">Ask</button></form><div id="ans"></div></div>`;
+$("#up").onchange=async e=>{for(const f of e.target.files)(await f.text()).split(/\n\s*\n/).forEach(t=>docs.push({f:f.name,t}));$("#list").textContent=docs.length+" passages loaded";};
+$("#ask").onsubmit=e=>{e.preventDefault();const w=e.target.q.value.toLowerCase().split(/\s+/).filter(x=>x.length>2);
+const best=docs.map(d=>({...d,n:w.filter(x=>d.t.toLowerCase().includes(x)).length})).sort((a,b)=>b.n-a.n)[0];
+$("#ans").innerHTML=best?.n?`<p>${esc(best.t.slice(0,600))}</p><p class="mut">Source: ${esc(best.f)}</p>`:"<p>No matching passage. Add a file or try other words.</p>";};}
+
+async function renderOrders(){
+  const [s, b, r, pl] = await Promise.all([api("GET","/subscriptions/me"), api("GET","/bank-accounts"), api("GET","/receipts/me"), api("GET","/plans")]);
+  const name = c => (pl.plans.find(p => p.code === c) || {name:c}).name, today = new Date().toISOString().slice(0, 10);
+  const banks = b.bank_accounts.length ? b.bank_accounts.map(k => `<div class="tr"><b>${esc(k.bank_name)}</b><span>${esc(k.account_name)} · ${esc(k.account_number)} · ${esc(k.branch_swift)}</span></div>`).join("") : '<p class="mut">No bank account is available yet. Please check back soon.</p>';
+  view("orders").innerHTML = `<div><h1>Orders and payments</h1><p class="mut">Transfer the exact amount, include the reference code, then upload your receipt.</p></div>
+  <div class="card col"><h3>Our bank account</h3>${banks}</div>
+  ${s.subscriptions.length ? s.subscriptions.map(o => {
+    const rc = r.receipts.filter(x => x.subscription_id === o.id), open = ["pending","awaiting_review"].includes(o.status);
+    return `<div class="card col"><div class="row" style="justify-content:space-between"><h3>${esc(name(o.plan_code))} · ${money(o.amount_cents)}</h3>${chip(o.status)}</div>
+    <p class="mut">Reference code: <b>${esc(o.reference)}</b></p>
+    ${rc.map(x => `<div class="tr"><span>Receipt #${x.id} · ${money(x.submitted_amount_cents)}</span>${chip(x.status)}</div>`).join("")}
+    ${open ? `<form class="col" data-receipt="${o.id}"><label>Receipt (PDF, JPG or PNG, max 5 MB)<input class="in" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required></label>
+    <div class="row"><label style="flex:1;min-width:140px">Amount (USD)<input class="in" name="amount" type="number" step="0.01" min="0.01" value="${(o.amount_cents / 100).toFixed(2)}" required></label>
+    <label style="flex:1;min-width:140px">Transfer date<input class="in" name="transfer_date" type="date" max="${today}" value="${today}" required></label></div>
+    <label>Reference code<input class="in" name="reference" value="${esc(o.reference)}" required></label>
+    <button class="btn" type="submit">${o.status === "pending" ? "Upload receipt" : "Upload another receipt"}</button></form>` : ""}</div>`;
+  }).join("") : '<div class="card col"><p class="mut">No orders yet.</p><button class="btn" data-go="plans">Choose a plan</button></div>'}`;
+}
+async function renderSettings(){
+  me = await api("GET", "/me"); const has = me.user.has_password;
+  view("settings").innerHTML = `<h1>Settings</h1><div class="card col"><h3>Account</h3><p class="mut">Signed in with Google: ${esc(me.user.email)}</p></div>
+  <form class="card col" id="pwForm"><h3>Password (optional)</h3><p class="mut">${has ? "Change your password." : "Add a password for extra security."}</p>
+  ${has ? '<label>Current password<input class="in" name="current" type="password" autocomplete="current-password" required></label>' : ""}
+  <label>New password (min 12 characters)<input class="in" name="next" type="password" autocomplete="new-password" minlength="12" required></label>
+  <button class="btn" type="submit" style="align-self:flex-start">${has ? "Change password" : "Set password"}</button></form>`;
+}
+
+const CH=["website","whatsapp","messenger","intake"];
+async function renderIntegrations(){const d=await api("GET","/integrations");
+view("integrations").innerHTML=`<h1>Integrations</h1><p class="mut">${DEMO?"Demo mode: settings are not saved after reload.":"Keys are encrypted on the server and never shown again."}</p>`+
+["n8n","make","zapier"].map(n=>{const c=d.providers[n]||{};return `<form class="card col" data-int="${n}"><h3>${{n8n:"n8n",make:"Make",zapier:"Zapier"}[n]}</h3><p class="mut">${c.has_url?"Configured":"Not configured"}</p>
+<label>Webhook URL<input class="in" name="webhook_url" type="url" pattern="https://.*" placeholder="${c.has_url?"Saved. Paste to replace":"https://"}" ${c.has_url?"":"required"}></label>
+<label>API key or shared secret<input class="in" name="api_key" type="password" autocomplete="off" placeholder="${c.has_key?"Saved. Type to replace":"Optional"}"></label>
+<div class="row">${CH.map(k=>`<label><input type="checkbox" name="ch" value="${k}" ${c.channels?.includes(k)?"checked":""}> ${k}</label>`).join("")}</div>
+<div class="row"><button class="btn">Save</button><button type="button" class="btn2" data-test="${n}">Send test</button></div></form>`}).join("")+
+`<div class="card col"><h3>Send data into Hello AI</h3><p class="mut">POST from n8n or Zapier with this header. Keep the token private.</p><pre>${esc(d.inbound_url)}\nX-Hello-Token: ${esc(d.inbound_token)}</pre></div>
+<div class="card"><h3>Recent activity</h3>${d.events.map(e=>`<div class="tr"><span>${esc(e.channel)} (${esc(e.direction)})</span><span>${esc(e.status)}</span></div>`).join("")||'<p class="mut">Nothing yet.</p>'}</div>`;}
+document.addEventListener("submit",async e=>{const f=e.target;if(!f.dataset.int)return;
+try{await api("POST","/integrations/"+f.dataset.int,{webhook_url:f.webhook_url.value,api_key:f.api_key.value,channels:$$("[name=ch]:checked",f).map(x=>x.value)});toast("Saved.");await renderIntegrations()}catch(x){fail(x)}});
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-test]");if(!b)return;
+try{await api("POST",`/integrations/${b.dataset.test}/test`);toast("Test delivered.");await renderIntegrations()}catch(x){fail(x)}});
+
+/* ================= 7. EVENTS ================= */
+document.addEventListener("click", async e => {
+  const goBtn = e.target.closest("[data-go]"); if (goBtn) return go(goBtn.dataset.go);
+  const cy = e.target.closest("[data-cycle]"); if (cy) { cycle = cy.dataset.cycle; return renderPlans(); }
+  const planBtn = e.target.closest("[data-plan]"); if (!planBtn) return;
+  planBtn.disabled = true;
+  try {
+    await api("POST", "/subscriptions", {plan_code: planBtn.dataset.plan});
+    if (planBtn.dataset.plan .endsWith("_yearly")) showRain(); else { toast("Order created. Pay by bank transfer below."); go("orders"); }
+  } catch (err) { if (err.status === 409) { toast(err.message); go("orders"); } else fail(err); }
+  planBtn.disabled = false;
+});
+document.addEventListener("submit", async e => {
+  const f = e.target; e.preventDefault();
+  try {
+    if (f.dataset.receipt) {
+      const file = f.file.files[0];
+      if (!file || file.size > 5 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name)) return toast("Choose a PDF, JPG or PNG file up to 5 MB.");
+      await api("POST", `/subscriptions/${f.dataset.receipt}/receipt`, new FormData(f), true);
+      toast("Receipt uploaded. We will verify it shortly."); renderOrders();
+    } else if (f.id === "pwForm") {
+      await api("POST", "/auth/password/set", {password: f.next.value, current_password: f.current ? f.current.value : null});
+      toast("Password saved."); f.reset(); renderSettings();
+    } else if (f.id === "pwStepForm") {
+      const v = $("#pwStep").value;
+      if (pwMode === "verify") { const r = await api("POST", "/auth/password/verify", {password: v}); setToken(r.access_token); await enter(); }
+      else { await api("POST", "/auth/password/set", {password: v}); toast("Password saved."); sessionStorage.setItem("hai_skip_pw", "1"); go("dashboard"); }
+    }
+  } catch (err) { fail(err); }
+});
+$("#pwSkip").onclick = () => { sessionStorage.setItem("hai_skip_pw", "1"); go("dashboard"); };
+$("#logout").onclick = () => logout();
+$("#demoBtn").onclick = () => googleLogin("demo-google-token");
+function showRain(){
+  const o = $("#rain"); $$(".m", o).forEach(n => n.remove());
+  for (let i = 0; i < 24; i++) { const s = document.createElement("span"); s.className = "m"; s.textContent = i % 2 ? "\u{1F4B5}" : "$";
+    s.style.cssText = `left:${(i * 37) % 97 + 1}%;font-size:${24 + (i * 7) % 22}px;animation-duration:${3 + (i * 5) % 4}s;animation-delay:-${(i * 3) % 7}s`; o.appendChild(s); }
+  o.hidden = false;
+}
+$("#rainGo").onclick = () => { $("#rain").hidden = true; go("orders"); };
+
+$("#emailForm").addEventListener("submit",async e=>{const f=e.target,a=e.submitter?.value||"login";try{const r=await api("POST","/auth/"+a,{email:f.email.value,password:f.pw.value});await afterLogin({...r,password_required:false})}catch(x){fail(x)}});
+$("#theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark";};
+/* ================= 8. START ================= */
+initLogin();
+if (!location.hash) location.hash = token ? "#/dashboard" : "#/login";
+route();
+</script>
+</body>
+</html>

@@ -3,9 +3,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi_limiter import FastAPILimiter
 from redis.asyncio import Redis
-from app.core.config import settings
-from app.core.database import engine, Base
-from app.routes import auth, users, plans, subscriptions, receipts, admin, integrations
+from core.config import settings
+from core.database import engine, Base
+from routes import auth, users, plans, subscriptions, receipts, admin, integrations
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

@@ -3,8 +3,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi_limiter import FastAPILimiter
 from redis.asyncio import Redis
-from core.config import settings
-from core.database import engine, Base
+from config import settings
+from database import engine, Base
 from routes import auth, users, plans, subscriptions, receipts, admin, integrations
 
 @asynccontextmanager
